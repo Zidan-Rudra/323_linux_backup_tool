@@ -1,4 +1,5 @@
 import datetime as dt
+import time
 
 import pytest
 
@@ -7,6 +8,16 @@ from bksys.repository import Snapshot
 from bksys.retention import Policy, apply_policy, plan_forget
 
 TZ = dt.timezone(dt.timedelta(hours=6))
+
+
+@pytest.fixture(autouse=True)
+def local_timezone(monkeypatch):
+    """Policies group snapshots by local day, so pin the zone the test data uses."""
+    with monkeypatch.context() as m:
+        m.setenv("TZ", "UTC-6")  # POSIX sign convention: this is UTC+06:00
+        time.tzset()
+        yield
+    time.tzset()
 
 
 def snap(ts, set_name="system", tags=()):
