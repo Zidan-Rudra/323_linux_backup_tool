@@ -15,7 +15,7 @@ still run from a live USB. What changed is everything underneath it.
 
 [![Watch the bksys-ng demo](docs/media/poster.jpg)](https://zidan-rudra.github.io/323_linux_backup_tool/#demo)
 
-**[Project page with chapters](https://zidan-rudra.github.io/323_linux_backup_tool/)** · [watch on Google Drive](https://drive.google.com/file/d/1u2uztl_gOJsrh03MF9RSZ5rkKte6ifDT/view?usp=drivesdk) · [download the video](docs/media/bksys-ng-demo.mp4) (MP4, 5.5 MB).
+**[Project page with chapters](https://zidan-rudra.github.io/323_linux_backup_tool/)** · [watch on Google Drive](https://drive.google.com/file/d/1u2uztl_gOJsrh03MF9RSZ5rkKte6ifDT/view?usp=drivesdk) · [download the video](docs/media/bksys-ng-demo.mp4) (MP4, 15 MB).
 Every terminal line in the video is real output, recorded on a live Ubuntu 24.04 machine: a full-system backup,
 an incremental backup, diff, recovery from a simulated attack (deleted files, a defaced page, a planted
 backdoor), integrity checks, recovery without installing anything, file-permission security, and the
