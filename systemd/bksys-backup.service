@@ -1,0 +1,20 @@
+[Unit]
+Description=bksys-ng scheduled system backup
+Documentation=file:///usr/local/share/doc/bksys/README.md
+After=local-fs.target network-online.target
+Wants=network-online.target
+# Skip the run on battery power (laptops); the timer catches up later.
+ConditionACPower=true
+
+[Service]
+Type=oneshot
+ExecStart=@SBINDIR@/bksys --no-progress --lock-wait 600 backup --tag scheduled
+# Be a polite background job: lowest I/O priority, batch CPU scheduling.
+Nice=10
+IOSchedulingClass=idle
+CPUSchedulingPolicy=batch
+# A system backup must be able to read everything, so the usual ProtectSystem /
+# ProtectHome sandboxing options are deliberately not used here.
+TimeoutStartSec=12h
+# Exit status 3 means "snapshot created, but some files could not be read".
+SuccessExitStatus=3

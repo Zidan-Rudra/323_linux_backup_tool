@@ -1,0 +1,12 @@
+[Unit]
+Description=Daily bksys-ng system backup
+Documentation=file:///usr/local/share/doc/bksys/README.md
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+# Spread load when many machines share a NAS, and run missed backups at next boot.
+RandomizedDelaySec=45min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

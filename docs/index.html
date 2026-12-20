@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bksys-ng · deduplicating, incremental Linux system backups</title>
+<meta name="description" content="bksys-ng turns a Bash backup script into a tested backup system: deduplicated snapshots, atomic restores, integrity checks. Python 3, no dependencies.">
+<meta property="og:title" content="bksys-ng: deduplicating, incremental Linux system backups">
+<meta property="og:image" content="media/poster.jpg">
+<style>
+  :root {
+    --bg: #0a0e1a; --bg2: #111826; --card: #121a2a; --edge: #263043; --ink: #f0f6fc;
+    --text: #c9d1d9; --muted: #8b949e; --accent: #58a6ff; --accent2: #3fb950; --amber: #e3b341; --red: #f87171;
+    --mono: ui-monospace, "SFMono-Regular", "DejaVu Sans Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: linear-gradient(180deg, var(--bg), var(--bg2) 60%, var(--bg)); color: var(--text);
+         font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, "Fira Sans", sans-serif; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code, pre { font-family: var(--mono); }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+  nav { position: sticky; top: 0; z-index: 10; background: rgba(10, 14, 26, .86); backdrop-filter: blur(8px);
+        border-bottom: 1px solid var(--edge); }
+  nav .wrap { display: flex; align-items: center; gap: 22px; height: 60px; }
+  nav .brand { color: var(--ink); font-weight: 700; font-size: 20px; margin-right: auto; }
+  nav a.link { color: var(--muted); font-size: 15px; }
+  nav a.link:hover { color: var(--ink); text-decoration: none; }
+  .btn { display: inline-block; padding: 11px 20px; border-radius: 10px; font-weight: 600; font-size: 16px;
+         border: 1px solid var(--edge); color: var(--ink); background: var(--card); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #0a0e1a; }
+  .btn:hover { text-decoration: none; filter: brightness(1.08); }
+  header.hero { padding: 84px 0 40px; text-align: center; }
+  .hero h1 { font-size: clamp(44px, 7vw, 84px); line-height: 1.05; margin: 0 0 18px; color: var(--ink); letter-spacing: -1.5px; }
+  .hero .tag { font-size: clamp(19px, 2.4vw, 24px); color: var(--text); max-width: 780px; margin: 0 auto 26px; }
+  .badges { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 30px; }
+  .badge { font: 600 13px/1 var(--mono); padding: 8px 12px; border-radius: 999px; border: 1px solid var(--edge);
+           background: var(--card); color: var(--text); }
+  .badge b { color: var(--accent2); }
+  .cta { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+  section { padding: 56px 0; }
+  h2 { font-size: 34px; color: var(--ink); margin: 0 0 8px; letter-spacing: -.5px; }
+  .lead { color: var(--muted); margin: 0 0 30px; max-width: 760px; }
+  .video { border: 1px solid var(--edge); border-radius: 16px; overflow: hidden; background: #000;
+           box-shadow: 0 20px 60px rgba(0, 0, 0, .45); }
+  video { display: block; width: 100%; height: auto; }
+  .chapters { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .chapters button { font: 14px/1 system-ui, sans-serif; color: var(--text); background: var(--card); border: 1px solid var(--edge);
+                     border-radius: 8px; padding: 9px 12px; cursor: pointer; }
+  .chapters button span { color: var(--accent); font-family: var(--mono); margin-right: 6px; }
+  .chapters button:hover { border-color: var(--accent); }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .stat { background: var(--card); border: 1px solid var(--edge); border-radius: 14px; padding: 22px; text-align: center; }
+  .stat .n { font-size: 46px; font-weight: 800; color: var(--accent); line-height: 1.1; }
+  .stat .l { color: var(--ink); font-weight: 600; margin-top: 6px; }
+  .stat .s { color: var(--muted); font-size: 14px; }
+  .note { color: var(--muted); font-size: 14px; margin-top: 14px; }
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .col { background: var(--card); border: 1px solid var(--edge); border-radius: 14px; padding: 24px 26px; }
+  .col h3 { margin: 0 0 12px; font-size: 21px; }
+  .col.old h3 { color: var(--red); } .col.new h3 { color: var(--accent); }
+  .col ul { margin: 0; padding-left: 20px; } .col li { margin: 6px 0; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .card { background: var(--card); border: 1px solid var(--edge); border-radius: 14px; padding: 22px; }
+  .card h3 { margin: 0 0 6px; color: var(--ink); font-size: 18px; }
+  .card p { margin: 0; color: var(--text); font-size: 15.5px; }
+  .card .k { font: 600 12px/1 var(--mono); color: var(--accent2); letter-spacing: .5px; text-transform: uppercase; margin-bottom: 10px; }
+  .diagram { background: var(--card); border: 1px solid var(--edge); border-radius: 16px; padding: 18px; }
+  .diagram svg { width: 100%; height: auto; display: block; }
+  .star { counter-reset: s; display: grid; gap: 12px; }
+  .star details { background: var(--card); border: 1px solid var(--edge); border-radius: 12px; padding: 14px 18px; }
+  .star summary { cursor: pointer; color: var(--ink); font-weight: 600; }
+  .star summary::marker { color: var(--accent); }
+  .star dl { display: grid; grid-template-columns: 92px 1fr; gap: 6px 14px; margin: 12px 0 2px; }
+  .star dt { color: var(--accent); font-weight: 700; } .star dd { margin: 0; }
+  pre.term { background: #0d1117; border: 1px solid var(--edge); border-radius: 12px; padding: 18px 20px; overflow-x: auto;
+             font-size: 14.5px; line-height: 1.55; color: var(--text); }
+  pre.term .p { color: var(--accent2); } pre.term .c { color: var(--muted); }
+  .docs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .docs a { display: block; background: var(--card); border: 1px solid var(--edge); border-radius: 12px; padding: 18px; color: var(--ink); }
+  .docs a span { display: block; color: var(--muted); font-size: 14px; margin-top: 4px; }
+  .docs a:hover { border-color: var(--accent); text-decoration: none; }
+  footer { border-top: 1px solid var(--edge); padding: 30px 0 50px; color: var(--muted); font-size: 14px; }
+  @media (max-width: 860px) {
+    .stats, .docs { grid-template-columns: 1fr 1fr; } .grid, .compare { grid-template-columns: 1fr; }
+    nav a.link { display: none; } .star dl { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<nav>
+  <div class="wrap">
+    <a class="brand" href="#top">bksys-ng</a>
+    <a class="link" href="#demo">Demo</a>
+    <a class="link" href="#results">Results</a>
+    <a class="link" href="#how">How it works</a>
+    <a class="link" href="#skills">Skills</a>
+    <a class="link" href="#challenges">Challenges</a>
+    <a class="btn" data-repo="" href="https://github.com/Zidan-Rudra/323_linux_backup_tool">GitHub</a>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <h1>bksys-ng</h1>
+    <p class="tag">A Bash backup script, rebuilt as a tested backup system: deduplicated snapshots, atomic restores and integrity checks, all runnable from a live USB.</p>
+    <div class="badges">
+      <span class="badge">Python <b>3.8+</b></span>
+      <span class="badge">dependencies <b>0</b></span>
+      <span class="badge">tests <b>151 passing</b></span>
+      <span class="badge">commands <b>23</b></span>
+      <span class="badge">license <b>MIT</b></span>
+    </div>
+    <div class="cta">
+      <a class="btn primary" href="#demo">Watch the 4-minute demo</a>
+      <a class="btn" data-repo="" href="https://github.com/Zidan-Rudra/323_linux_backup_tool">Browse the source</a>
+    </div>
+  </div>
+</header>
+
+<section id="demo">
+  <div class="wrap">
+    <h2>Video demo</h2>
+    <p class="lead">Every terminal line in this video is real output, recorded on a live Ubuntu 24.04 machine. It shows a full-system backup, an incremental backup, a diff, recovery from a simulated attack, integrity checks, recovery without installing anything, file-permission security, and the from-scratch compression tool.</p>
+    <div class="video">
+      <video id="player" controls preload="metadata" poster="media/poster.jpg">
+        <source src="media/bksys-ng-demo.mp4" type="video/mp4">
+        Your browser cannot play this video. <a href="media/bksys-ng-demo.mp4">Download it (5.5 MB)</a>.
+      </video>
+    </div>
+    <p class="note">Also available on <a href="https://drive.google.com/file/d/1u2uztl_gOJsrh03MF9RSZ5rkKte6ifDT/view?usp=drivesdk">Google Drive</a>.</p>
+    <div class="chapters" aria-label="Chapters">
+      <button data-t="0"><span>0:00</span>Intro</button>
+      <button data-t="6"><span>0:06</span>The problem</button>
+      <button data-t="18"><span>0:18</span>How it works</button>
+      <button data-t="29"><span>0:29</span>Set up</button>
+      <button data-t="45"><span>0:45</span>Full-system backup</button>
+      <button data-t="59"><span>0:59</span>Incremental backup</button>
+      <button data-t="80"><span>1:20</span>Diff and browse</button>
+      <button data-t="95"><span>1:35</span>Disaster recovery</button>
+      <button data-t="129.5"><span>2:09</span>Integrity and retention</button>
+      <button data-t="153"><span>2:33</span>Live-USB recovery</button>
+      <button data-t="167.3"><span>2:47</span>Permissions and security</button>
+      <button data-t="191.5"><span>3:11</span>Compression tool</button>
+      <button data-t="215.2"><span>3:35</span>Results</button>
+    </div>
+  </div>
+</section>
+
+<section id="problem">
+  <div class="wrap">
+    <h2>From a backup script to a backup system</h2>
+    <p class="lead">This is the <em>System Backup Tool</em> project (#10) from <a href="https://www.placementpreparation.io/blog/operating-system-project-ideas-for-beginners/">Top 10 OS project ideas</a>, extended with its <em>File Compression Tool</em> (#8). The starting point was <a href="https://github.com/Jrebort/Linux-System-BackupTool">bksys</a>, a 389-line script that wraps <code>tar</code>. bksys-ng keeps its spirit (a simple command that works when the desktop doesn't) and replaces everything underneath.</p>
+    <div class="compare">
+      <div class="col old">
+        <h3>bksys 1.x</h3>
+        <ul>
+          <li>A full <code>tar.gz</code> of the whole system for every backup</li>
+          <li>One backup per day, because the file is named by date</li>
+          <li>Hard-coded exclude list (<code># TODO ... bug 1</code>)</li>
+          <li>Restore overwrites the running system file by file</li>
+          <li>Settings appended to <code>/etc/profile</code></li>
+          <li>No integrity checks, no retention policy</li>
+        </ul>
+      </div>
+      <div class="col new">
+        <h3>bksys-ng</h3>
+        <ul>
+          <li>Incremental-forever, deduplicated snapshots</li>
+          <li>Unlimited snapshots, selected by id, date or <code>latest~N</code></li>
+          <li>Gitignore-style excludes per backup set; pseudo-filesystems detected automatically</li>
+          <li>Atomic, incremental restore with a guarded <code>--delete</code></li>
+          <li><code>/etc/bksys/bksys.conf</code>, systemd timers, an installer that migrates 1.x</li>
+          <li>SHA-256 on every chunk, <code>check --read-data</code>, retention policies</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="results">
+  <div class="wrap">
+    <h2>Measured, not claimed</h2>
+    <p class="lead">These figures come from the <code>/usr</code> tree of an Ubuntu 24.04 machine (6.7 GiB, 166,708 entries) on a 2-vCPU cloud VM. The restored copy was compared with <code>diff -r</code> plus a metadata check of every entry.</p>
+    <div class="stats">
+      <div class="stat"><div class="n">91 s</div><div class="l">first backup</div><div class="s">6.7 GiB read, 2.5 GiB stored</div></div>
+      <div class="stat"><div class="n">2.7 s</div><div class="l">second backup</div><div class="s">nothing changed: 0 bytes added</div></div>
+      <div class="stat"><div class="n">32 s</div><div class="l">full restore</div><div class="s">byte- and metadata-identical</div></div>
+      <div class="stat"><div class="n">3.7 s</div><div class="l">in-place repair</div><div class="s">7,962 damaged files fixed</div></div>
+    </div>
+    <p class="note">In the video, a whole 11.3 GiB system was backed up in 3 m 43 s (4.1 GiB stored). The second backup took 10 s and added 175 KiB.</p>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <h2>How it works</h2>
+    <p class="lead">Every piece of data is named by its SHA-256 hash, so it is stored exactly once. Directories become Merkle trees, so an unchanged directory keeps its id, and diff, prune and check skip it whole.</p>
+    <div class="diagram">
+      <svg viewBox="0 0 1080 380" role="img" aria-label="Backup and restore data flow">
+        <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8b949e"/></marker></defs>
+        <g font-family="system-ui, sans-serif" text-anchor="middle">
+          <text x="20" y="40" text-anchor="start" fill="#8b949e" font-size="14" font-weight="700">BACKUP</text>
+          <text x="20" y="226" text-anchor="start" fill="#8b949e" font-size="14" font-weight="700">RESTORE</text>
+          <g fill="none" stroke="#8b949e" stroke-width="2">
+            <path d="M190 105H222" marker-end="url(#a)"/><path d="M400 105H432" marker-end="url(#a)"/><path d="M610 105H642" marker-end="url(#a)"/><path d="M820 105H852" marker-end="url(#a)"/>
+            <path d="M856 291H824" marker-end="url(#a)"/><path d="M646 291H614" marker-end="url(#a)"/><path d="M436 291H404" marker-end="url(#a)"/><path d="M226 291H194" marker-end="url(#a)"/>
+          </g>
+          <g fill="#121a2a" stroke="#263043" stroke-width="2">
+            <rect x="20" y="55" width="170" height="100" rx="12"/><rect x="230" y="55" width="170" height="100" rx="12"/><rect x="440" y="55" width="170" height="100" rx="12"/><rect x="650" y="55" width="170" height="100" rx="12"/>
+            <rect x="20" y="241" width="170" height="100" rx="12"/><rect x="230" y="241" width="170" height="100" rx="12"/><rect x="440" y="241" width="170" height="100" rx="12"/><rect x="650" y="241" width="170" height="100" rx="12"/>
+          </g>
+          <rect x="860" y="55" width="200" height="286" rx="12" fill="rgba(88,166,255,.12)" stroke="#58a6ff" stroke-width="2.5"/>
+          <g fill="#f0f6fc" font-size="18" font-weight="700">
+            <text x="105" y="90">Source tree</text><text x="315" y="90">Scanner</text><text x="525" y="90">Chunker</text><text x="735" y="90">Compressor</text>
+            <text x="105" y="276">Target</text><text x="315" y="276">Atomic rename</text><text x="525" y="276">Write file</text><text x="735" y="276">Tree walk</text>
+            <text x="960" y="92">Repository</text>
+          </g>
+          <g fill="#c9d1d9" font-size="14.5">
+            <text x="105" y="116">live system /</text><text x="105" y="136">or any directory</text>
+            <text x="315" y="116">skips excludes and</text><text x="315" y="136">unchanged files</text>
+            <text x="525" y="116">4 MiB chunks,</text><text x="525" y="136">SHA-256 ids</text>
+            <text x="735" y="116">zlib or lzma,</text><text x="735" y="136">new chunks only</text>
+            <text x="105" y="302">/ or a mounted</text><text x="105" y="322">disk under /mnt</text>
+            <text x="315" y="302">temp file, then</text><text x="315" y="322">rename(2) over</text>
+            <text x="525" y="302">chown, chmod,</text><text x="525" y="322">xattrs, mtime</text>
+            <text x="735" y="302">skips files that</text><text x="735" y="322">already match</text>
+            <text x="960" y="140">chunk objects</text><text x="960" y="172">Merkle trees</text><text x="960" y="204">snapshot files</text><text x="960" y="236">bksys.pyz copy</text>
+          </g>
+        </g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<section id="features">
+  <div class="wrap">
+    <h2>What it can do</h2>
+    <p class="lead">Twenty-three commands, from everyday backups to bare-metal recovery and file compression.</p>
+    <div class="grid">
+      <div class="card"><div class="k">backup</div><h3>Incremental forever</h3><p>Unchanged files are recognised by size, mtime, ctime and inode and never re-read. Changed files are chunked, hashed and compressed in worker threads.</p></div>
+      <div class="card"><div class="k">restore</div><h3>Safe on a running system</h3><p>Files are written under temporary names and renamed into place. Owners, setuid bits, xattrs, ACLs, hard links and sparse files come back exactly.</p></div>
+      <div class="card"><div class="k">restore --delete</div><h3>Rollback with guard rails</h3><p>Removes files created after the backup, but never excluded paths, mount points, other filesystems or the repository itself.</p></div>
+      <div class="card"><div class="k">diff · ls · find · cat</div><h3>Browse history</h3><p>See what changed between two snapshots, or read one file from last Tuesday without restoring anything.</p></div>
+      <div class="card"><div class="k">forget · prune · check</div><h3>Keeps itself healthy</h3><p>Daily, weekly and monthly retention rules, mark-and-sweep garbage collection, and SHA-256 verification that names any damaged file.</p></div>
+      <div class="card"><div class="k">bksys.pyz</div><h3>Recovery from a live USB</h3><p>Every repository carries a runnable copy of the tool, and each snapshot records the OS, disks, fstab and installed packages.</p></div>
+      <div class="card"><div class="k">copy · export · import</div><h3>No lock-in</h3><p>Copy snapshots to a second disk (3-2-1 rule), export to standard tar, and import old bksys 1.x archives.</p></div>
+      <div class="card"><div class="k">install.sh · systemd</div><h3>Ready to deploy</h3><p>An installer that migrates 1.x, daily backup and monthly check timers, pre/post hooks, and JSON output for monitoring.</p></div>
+      <div class="card"><div class="k">compress · decompress · codecs</div><h3>A compression tool too</h3><p>Huffman coding and run-length encoding written from scratch; .bkz files keep permissions and mtime and are SHA-256 verified.</p></div>
+      <div class="card"><div class="k">0700 · 0600</div><h3>Private by design</h3><p>Backups hold /etc/shadow and SSH keys, so repositories and exports are owner-only, and check warns about an open repository.</p></div>
+      <div class="card"><div class="k">-b -r -l -d -t</div><h3>Backwards compatible</h3><p>The original command-line flags still work, so existing habits and scripts keep running.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="skills">
+  <div class="wrap">
+    <h2>Skills on show</h2>
+    <p class="lead">What building bksys-ng required, and where each skill shows in the code.</p>
+    <div class="grid">
+      <div class="card"><div class="k">systems</div><h3>Linux internals</h3><p><code>rename(2)</code> atomicity, <code>flock(2)</code>, <code>O_NOATIME</code>, xattrs and file capabilities, sparse files, device nodes, <code>/proc/self/mountinfo</code>.</p></div>
+      <div class="card"><div class="k">design</div><h3>Storage architecture</h3><p>Content addressing, Merkle trees, crash-consistent publishing, mark-and-sweep garbage collection, a written on-disk format spec.</p></div>
+      <div class="card"><div class="k">python</div><h3>Clean, portable code</h3><p>About 4,900 lines in 23 modules, standard library only, threads behind a bounded queue, packaged as one executable file.</p></div>
+      <div class="card"><div class="k">quality</div><h3>Testing that bites</h3><p>151 pytest tests with fault injection (corrupted chunks, missing trees), exact round-trips of awkward files, and real-data validation.</p></div>
+      <div class="card"><div class="k">devops</div><h3>Operations ready</h3><p>Installer and uninstaller, systemd services and timers, a GitHub Actions workflow for Python 3.8 to 3.13, structured logs and exit codes.</p></div>
+      <div class="card"><div class="k">writing</div><h3>Documentation</h3><p>README, architecture guide, repository format specification, step-by-step recovery guide, and a technical report.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="challenges">
+  <div class="wrap">
+    <h2>Challenges solved (STAR)</h2>
+    <p class="lead">Ten problems and how they were solved. Open any one for the Situation, Task, Action and Result.</p>
+    <div class="star">
+      <details><summary>A whole-system tarball for every backup</summary><dl>
+        <dt>Situation</dt><dd>Each backup was a complete tar.gz; an unchanged system cost full time and space, once per day at most.</dd>
+        <dt>Task</dt><dd>Keep the simple command line, but stop copying everything every time.</dd>
+        <dt>Action</dt><dd>Content-addressed chunks, Merkle trees, parent-snapshot change detection, per-set excludes.</dd>
+        <dt>Result</dt><dd>Second backup of an unchanged 6.7 GiB tree: 2.7 s and 0 bytes.</dd></dl></details>
+      <details><summary>Restoring onto a running system</summary><dl>
+        <dt>Situation</dt><dd>Extracting over the live root could crash running programs; chown silently clears setuid bits.</dd>
+        <dt>Task</dt><dd>Replace <code>tar -x</code> over <code>/</code> with something safe and fast.</dd>
+        <dt>Action</dt><dd>Temp file plus <code>rename(2)</code>; fixed metadata order chown, chmod, xattrs, mtime; skip files that already match.</dd>
+        <dt>Result</dt><dd>7,962 damaged files repaired in 3.7 s; a full restore identical on 166,708 entries.</dd></dl></details>
+      <details><summary>Making --delete impossible to misuse</summary><dl>
+        <dt>Situation</dt><dd>A rollback must remove planted files, but a naive delete would wipe /home, /proc, mounts or the backup itself.</dd>
+        <dt>Task</dt><dd>Version 1.x never deleted anything, so unwanted files survived restores.</dd>
+        <dt>Action</dt><dd>Snapshots store their exclude rules; restore evaluates them again and protects mounts, other filesystems and the repository; one test per guard.</dd>
+        <dt>Result</dt><dd>The demo removes a planted backdoor while excluded paths stay untouched.</dd></dl></details>
+      <details><summary>Snapshots taken in the same second sorted backwards</summary><dl>
+        <dt>Situation</dt><dd>The first smoke test showed <code>diff latest~1 latest</code> reversed.</dd>
+        <dt>Task</dt><dd>Times were stored to the second; ties were broken by a random id suffix.</dd>
+        <dt>Action</dt><dd>Microsecond timestamps; sort by time, then id.</dd>
+        <dt>Result</dt><dd>Deterministic order, covered by selector tests.</dd></dl></details>
+      <details><summary>A cache folder re-read on every backup</summary><dl>
+        <dt>Situation</dt><dd>Three tests failed: an unchanged backup still read 44 bytes.</dd>
+        <dt>Task</dt><dd>CACHEDIR.TAG directories used a special code path.</dd>
+        <dt>Action</dt><dd>44 bytes was exactly one tag file; the path lacked the parent snapshot's tree, so it was passed in.</dd>
+        <dt>Result</dt><dd>0 bytes read again; one fix turned all three tests green.</dd></dl></details>
+      <details><summary>Nanoseconds and xattrs lost in tar round-trips</summary><dl>
+        <dt>Situation</dt><dd>GNU tar extraction of an export differed by up to 200 ns per mtime; xattrs vanished on hard links.</dd>
+        <dt>Task</dt><dd>Export used float seconds; import gave each hard-link member its own metadata.</dd>
+        <dt>Action</dt><dd>Exact decimal PAX mtime records; hard links inherit the shared inode's metadata.</dd>
+        <dt>Result</dt><dd>Exports unpack with plain GNU tar to an exact copy.</dd></dl></details>
+      <details><summary>Migrating users of version 1.x cleanly</summary><dl>
+        <dt>Situation</dt><dd>1.x appended settings to /etc/profile and uninstalled by deleting "the last two lines".</dd>
+        <dt>Task</dt><dd>Move settings, old archives and old habits to the new tool safely.</dd>
+        <dt>Action</dt><dd>A config file; pattern-based removal (including 1.x's trailing space) with a backup; an import command; flag translation.</dd>
+        <dt>Result</dt><dd>A simulated 1.x install migrated cleanly; old flags still work.</dd></dl></details>
+      <details><summary>Log lines running into the live progress bar</summary><dl>
+        <dt>Situation</dt><dd>While filming the demo, <code>restore --dry-run</code> printed its "would write" lines straight after the progress line.</dd>
+        <dt>Task</dt><dd>The progress display and the logger wrote to the same terminal without knowing about each other.</dd>
+        <dt>Action</dt><dd>The console log handler now clears the active progress line before each message, and the line redraws on the next update; a regression test pins it.</dd>
+        <dt>Result</dt><dd>Clean output in every mode, pinned by a regression test.</dd></dl></details>
+      <details><summary>Backups that leaked /etc/shadow to every user</summary><dl>
+        <dt>Situation</dt><dd>Checking the brief's "permissions and security" skill, I found the repository was world-readable: an ordinary user read all 57 accounts of /etc/shadow from it.</dd>
+        <dt>Task</dt><dd>Directories and objects were created with the default umask (755 / 644).</dd>
+        <dt>Action</dt><dd>Owner-only repositories (0700), objects, snapshots and exports (0600) whatever the umask; warnings in check and backup; a test that runs as nobody.</dd>
+        <dt>Result</dt><dd>The same attack now fails with "Permission denied".</dd></dl></details>
+      <details><summary>Huffman decoding too slow in pure Python</summary><dl>
+        <dt>Situation</dt><dd>The brief's compression project names Huffman coding; a textbook decoder ran at 1.7 MB/s.</dd>
+        <dt>Task</dt><dd>Walking the code tree bit by bit costs a Python step per bit.</dd>
+        <dt>Action</dt><dd>A 12-bit lookup table decodes a whole symbol per step; the encoder joins bit strings in C.</dd>
+        <dt>Result</dt><dd>5.9 MB/s, 3.5 times faster; every codec round-trips in tests.</dd></dl></details>
+    </div>
+  </div>
+</section>
+
+<section id="start">
+  <div class="wrap">
+    <h2>Try it</h2>
+    <p class="lead">Install it system-wide, or run it straight from the source tree.</p>
+<pre class="term"><span class="p">$</span> git clone <span data-repo-text=".git">https://github.com/Zidan-Rudra/323_linux_backup_tool.git</span> &amp;&amp; cd 323_linux_backup_tool
+<span class="p">$</span> sudo ./install.sh --repo /mnt/backup/bksys --enable-timer
+<span class="p">$</span> sudo bksys backup                     <span class="c"># first run is full, later runs are incremental</span>
+<span class="p">$</span> sudo bksys snapshots
+<span class="p">$</span> sudo bksys diff latest~1 latest
+<span class="p">$</span> sudo bksys restore latest --path /etc/nginx --target /
+<span class="p">$</span> make test                              <span class="c"># 151 tests</span></pre>
+  </div>
+</section>
+
+<section id="docs">
+  <div class="wrap">
+    <h2>Documentation</h2>
+    <div class="docs">
+      <a data-repo="#readme" href="../README.md">README<span>features, commands, configuration</span></a>
+      <a data-repo="/blob/main/docs/ARCHITECTURE.md" href="ARCHITECTURE.md">Architecture<span>design decisions and data flow</span></a>
+      <a data-repo="/blob/main/docs/REPOSITORY_FORMAT.md" href="REPOSITORY_FORMAT.md">Repository format<span>on-disk specification</span></a>
+      <a data-repo="/blob/main/docs/RECOVERY.md" href="RECOVERY.md">Recovery guide<span>live USB and bare metal</span></a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    bksys-ng is a redesign of <a href="https://github.com/Jrebort/Linux-System-BackupTool">bksys</a> by jrebort, with repository ideas borrowed from git, restic and borg. MIT license.
+  </div>
+</footer>
+
+<script>
+  // On GitHub Pages (user.github.io/repo/) derive the repository URL, so no link needs editing.
+  (function () {
+    var host = location.hostname, parts = location.pathname.split('/').filter(Boolean), repo = null;
+    if (/\.github\.io$/.test(host) && parts.length) {
+      repo = 'https://github.com/' + host.split('.')[0] + '/' + parts[0];
+    }
+    document.querySelectorAll('[data-repo]').forEach(function (a) {
+      if (repo) a.href = repo + a.getAttribute('data-repo');
+    });
+    document.querySelectorAll('[data-repo-text]').forEach(function (el) {
+      if (repo) el.textContent = repo + el.getAttribute('data-repo-text');
+    });
+    var player = document.getElementById('player');
+    document.querySelectorAll('.chapters button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        player.currentTime = parseFloat(b.getAttribute('data-t'));
+        player.play();
+        player.scrollIntoView({behavior: 'smooth', block: 'center'});
+      });
+    });
+  })();
+</script>
+</body>
+</html>

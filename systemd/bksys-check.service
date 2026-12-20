@@ -1,0 +1,11 @@
+[Unit]
+Description=bksys-ng repository integrity check (detects bit rot on the backup disk)
+After=local-fs.target
+
+[Service]
+Type=oneshot
+# Verify the checksums of a random 10% of all chunks each month: over a year
+# most data gets read without one huge run.
+ExecStart=@SBINDIR@/bksys --no-progress --lock-wait 3600 check --read-data-subset 10
+Nice=15
+IOSchedulingClass=idle

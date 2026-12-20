@@ -1,0 +1,112 @@
+# /etc/bksys/bksys.conf -- configuration for bksys-ng
+#
+# INI format. Lists (like `exclude`) are one item per indented line.
+# Comments start with '#' or ';'. Run `bksys config` to see what bksys
+# makes of this file.
+
+[repository]
+# Where snapshots are stored. Use a different disk from the one you back up
+# (a USB drive, a second internal disk, an NFS mount ...). Create it once with
+# `bksys init`.
+path = /mnt/backup/bksys
+
+# Compression for new data: none, zlib (fast, default) or lzma (smaller, ~4x slower).
+compression = zlib
+compression_level = 6
+
+# Files are split into chunks of this size for deduplication. Only used by `bksys init`.
+chunk_size = 4M
+
+# Threads that compress and write chunks while the main thread reads files.
+threads = 2
+
+
+# Defaults shared by every [set ...] below.
+[backup]
+# Contents of pseudo filesystems (proc, sysfs, tmpfs, squashfs snaps, ...) are
+# skipped automatically, based on /proc/self/mountinfo.
+skip_virtual_fs = yes
+# Skip the contents of directories tagged with CACHEDIR.TAG (https://bford.info/cachedir/).
+exclude_caches = yes
+# Stay on the filesystem of the source; mount points below it are kept as empty dirs.
+# Leave this off if /boot or /boot/efi are separate partitions you want backed up.
+one_file_system = no
+# Extended attributes: ACLs, file capabilities (e.g. ping), SELinux labels.
+xattrs = yes
+# Record OS release, partition layout, fstab and the installed package list.
+capture_sysinfo = yes
+
+
+# A "set" is one thing you back up: a source directory plus its exclude rules.
+# `bksys backup` backs up every set; `bksys backup --set home` just one.
+# Snapshots of different sets never count against each other's retention.
+
+[set system]
+source = /
+# Patterns are relative to `source`. "/proc/*" keeps the /proc directory itself
+# (so it is recreated on restore) but drops its contents. See `bksys --help`.
+#
+# Like bksys 1.x, the system set leaves /home out, so rolling the system back
+# never touches your personal files -- those are covered by the "home" set.
+exclude =
+    /proc/*
+    /sys/*
+    /dev/*
+    /run/*
+    /tmp/*
+    /var/tmp/*
+    /mnt/*
+    /media/*
+    /lost+found
+    /swapfile
+    /swap.img
+    /var/swap
+    /var/cache/apt/archives/*.deb
+    /var/lib/snapd/cache/*
+    /root/.cache
+    /home/*
+# Additional patterns can live in a separate file, one per line:
+# exclude_file = /etc/bksys/excludes.local
+
+[set home]
+source = /home
+exclude =
+    /*/.cache
+    /*/.local/share/Trash
+    /*/Downloads/*.iso
+    node_modules/
+    *.tmp
+# The package list etc. only make sense for the system set.
+capture_sysinfo = no
+
+
+[retention]
+# Applied per set. A snapshot is kept if *any* rule wants it.
+keep_last = 3
+keep_daily = 7
+keep_weekly = 4
+keep_monthly = 6
+keep_yearly = 2
+# keep_within = 2w
+# Snapshots tagged like this are never forgotten (bksys tag <id> --add keep).
+keep_tags = keep
+# Apply the policy (and free the space) automatically after every backup.
+auto_forget = yes
+auto_prune = yes
+
+
+[hooks]
+# Shell commands run around each set's backup. Environment: BKSYS_SET,
+# BKSYS_SOURCE, BKSYS_REPO, BKSYS_SNAPSHOT, BKSYS_STATUS, BKSYS_ERROR.
+# A failing pre_backup hook aborts that set's backup (abort_on_failure = yes).
+#
+# pre_backup = [ "$BKSYS_SET" = system ] && sudo -u postgres pg_dumpall > /var/backups/pg.sql || true
+# post_backup = logger -t bksys "snapshot $BKSYS_SNAPSHOT of $BKSYS_SET: $BKSYS_STATUS"
+# on_failure = echo "bksys backup of $BKSYS_SET failed: $BKSYS_ERROR" | mail -s "backup FAILED" root
+timeout = 900
+abort_on_failure = yes
+
+
+[logging]
+file = /var/log/bksys.log
+level = INFO

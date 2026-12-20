@@ -1,0 +1,10 @@
+[Unit]
+Description=Monthly bksys-ng repository integrity check
+
+[Timer]
+OnCalendar=monthly
+RandomizedDelaySec=6h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

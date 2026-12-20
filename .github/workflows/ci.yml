@@ -1,0 +1,45 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    # Official Python images, so every version in the matrix is available on any runner.
+    runs-on: ubuntu-latest
+    container: python:${{ matrix.python }}
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.8", "3.10", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - run: python -m pip install --quiet pytest pyflakes
+      - name: lint
+        run: python -m pyflakes bksys tests
+      - name: tests as root (ownership, setuid bits, device nodes)
+        run: python -m pytest -q -p no:cacheprovider tests
+      - name: tests as an unprivileged user
+        run: |
+          useradd -m tester
+          chown -R tester .
+          su tester -c "python -m pytest -q -p no:cacheprovider tests"
+      - name: build the single-file executable
+        run: |
+          python -c 'from bksys.repository import build_zipapp; build_zipapp("bksys.pyz")'
+          python bksys.pyz version
+
+  install-script:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: install, back up /etc, restore it, verify, uninstall
+        run: |
+          sudo ./install.sh --repo /var/tmp/bksys-repo --yes
+          sudo bksys config
+          sudo bksys backup --source /etc --set etc
+          sudo bksys restore latest --target /tmp/etc-restore
+          sudo diff -r --no-dereference /etc /tmp/etc-restore
+          sudo bksys check --read-data
+          sudo ./uninstall.sh --purge-config
